@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,6 +144,41 @@ export function createTargetDir(path: string): void {
     if (readdirSync(path).length > 0) {
       throw new Error(`Directory "${basename(path)}" already exists and is not empty.`);
     }
+  }
+}
+
+// Undo a scaffold that failed part-way so the user can simply retry. A target
+// directory this run created is removed entirely; one that already existed
+// (empty, per the pre-flight check) is only emptied, never deleted.
+export function removePartialScaffold(path: string, existedBefore: boolean): void {
+  if (!existedBefore) {
+    rmSync(path, { recursive: true, force: true });
+    return;
+  }
+  for (const entry of readdirSync(path)) {
+    rmSync(join(path, entry), { recursive: true, force: true });
+  }
+}
+
+export async function runWithScaffoldRollback<T>(
+  targetDir: string,
+  slug: string,
+  targetExistedBefore: boolean,
+  run: (setStep: (step: string) => void) => Promise<T> | T,
+): Promise<T> {
+  let step = "copy the base template";
+  try {
+    return await run((nextStep) => {
+      step = nextStep;
+    });
+  } catch (err) {
+    let cleanup = `Removed the partial "${slug}" so you can retry.`;
+    try {
+      removePartialScaffold(targetDir, targetExistedBefore);
+    } catch {
+      cleanup = `Could not remove the partial "${slug}", delete it before retrying.`;
+    }
+    throw new Error(`Could not ${step}: ${(err as Error).message}. ${cleanup}`);
   }
 }
 
