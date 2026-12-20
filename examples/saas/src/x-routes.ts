@@ -2,13 +2,15 @@
 export type RouteMap = {
   "/": Record<string, never>;
   "/pricing": Record<string, never>;
-  "/login": Record<string, never>;
-  "/dashboard/settings": Record<string, never>;
-  "/dashboard": Record<string, never>;
-  "/dashboard/analytics": Record<string, never>;
   "/signup": Record<string, never>;
-  "/api/auth/*": { auth: string };
+  "/login": Record<string, never>;
+  "/dashboard": Record<string, never>;
+  "/dashboard/team": Record<string, never>;
+  "/dashboard/settings": Record<string, never>;
+  "/dashboard/billing": Record<string, never>;
+  "/dashboard/analytics": Record<string, never>;
   "/api/auth/signup": Record<string, never>;
+  "/api/auth/*": { auth: string };
 };
 
 export function href<T extends keyof RouteMap & string>(

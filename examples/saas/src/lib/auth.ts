@@ -20,6 +20,7 @@ import {
   verifyPassword,
 } from "@thexjs/auth";
 import { connectSQLite, runSQLiteMigrations } from "@thexjs/core/data";
+import { initialRoleFor, permissionsFor, type Role } from "./rbac";
 
 // `import.meta.dir` is Bun-only -- it's `undefined` under plain Node, which
 // breaks this file once @thexjs/adapter-node or @thexjs/adapter-vercel
@@ -44,6 +45,7 @@ interface UserRow {
   email: string;
   password_hash: string;
   name: string | null;
+  role: Role;
 }
 
 /**
@@ -62,12 +64,10 @@ export async function createUser(
 
   const id = crypto.randomUUID();
   const passwordHash = await hashPassword(password);
-  database.run("INSERT INTO users (id, email, password_hash, name) VALUES (?1, ?2, ?3, ?4)", [
-    id,
-    email,
-    passwordHash,
-    name ?? null,
-  ] as unknown as string[]);
+  database.run(
+    "INSERT INTO users (id, email, password_hash, name, role) VALUES (?1, ?2, ?3, ?4, ?5)",
+    [id, email, passwordHash, name ?? null, initialRoleFor(email)] as unknown as string[],
+  );
   return name !== undefined ? { id, email, name } : { id, email };
 }
 
@@ -75,6 +75,15 @@ export const auth = defineAuth({
   ...(process.env.AUTH_SECRET ? { secret: process.env.AUTH_SECRET } : {}),
   store: createSQLiteSessionStore({ db: getDb() }),
   successRedirect: "/dashboard",
+  // Called at sign-in. Roles and permissions come from the users row, so an
+  // admin can be demoted in the database and the change applies at next sign-in.
+  resolveRoles: async (user) => {
+    const row = getDb().prepare("SELECT role FROM users WHERE id = ?1").get(user.id) as {
+      role: string;
+    } | null;
+    const role = row?.role ?? "member";
+    return { roles: [role], permissions: permissionsFor(role) };
+  },
   providers: [
     {
       id: "local",
@@ -84,7 +93,7 @@ export const auth = defineAuth({
         if (!email || !password) return null;
         const database = getDb();
         const row = database
-          .prepare("SELECT id, email, password_hash, name FROM users WHERE email = ?1")
+          .prepare("SELECT id, email, password_hash, name, role FROM users WHERE email = ?1")
           .get(email) as UserRow | null;
         if (!row) return null;
         const valid = await verifyPassword(password, row.password_hash);

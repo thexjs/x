@@ -1,5 +1,14 @@
-import type { LoaderArgs, RouteProps } from "@thexjs/core";
+import type { LoaderArgs, MiddlewareContext, MiddlewareNext, RouteProps } from "@thexjs/core";
 import { BarChart3, PieChart, TrendingUp } from "lucide-react";
+
+// Permission gate: any signed-in user holding `analytics:read` (see lib/rbac.ts).
+// Signed out -> the folder _middleware redirects to /login before this runs.
+// Signed in without the permission -> 403.
+// The guard is imported inside the function so lib/auth stays server-only.
+export async function middleware(ctx: MiddlewareContext, next: MiddlewareNext) {
+  const { auth } = await import("../../lib/auth");
+  return auth.requirePermission("analytics:read")(ctx, next);
+}
 
 export async function loader({ request }: LoaderArgs) {
   const { auth } = await import("../../lib/auth");
