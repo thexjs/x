@@ -1,5 +1,5 @@
 import { Island } from "@thexjs/core";
-import { BarChart3, LayoutDashboard, Settings } from "lucide-react";
+import { BarChart3, CreditCard, LayoutDashboard, Settings, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import SidebarUserBadge from "../../components/sidebar-user-badge";
 import { cn } from "../../lib/utils";
@@ -24,6 +24,10 @@ const sidebarLinks = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  // Role- and permission-gated pages. Links are shown to everyone; the page
+  // middleware returns 403 to users who lack the role or permission.
+  { href: "/dashboard/team", label: "Team", icon: Users },
+  { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
 export default function DashboardLayout({ children, page }: LayoutProps) {

@@ -10,6 +10,10 @@ Five dogfood apps, each exercising a different slice of the framework. These are
 | [`saas`](./saas)       | A SaaS-shaped dashboard: auth, server functions, a migrated data layer, and a dashboard route tree — structurally similar to `basic` but oriented around a multi-page authenticated product rather than a single demo page. | A closer-to-real starting shape for a subscription/dashboard product.                                                                                       |
 | [`landing`](./landing) | `x`'s own public docs site (`thexjs.dev`), including a `/docs` content-collection tree.                                                                                                                                     | A real, shipped, production marketing/docs site built on the framework — the thing to point at when someone asks "does this actually work for a real site." |
 
+## Roles and permissions
+
+[`saas`](./saas/README.md) includes a walkthrough of `@thexjs/auth`'s RBAC: a role-gated route (`requireRole`), a permission-gated route (`requirePermission`), and the 403 a signed-in user without the role or permission receives.
+
 ## Running one directly
 
 Each example is its own workspace package with its own `x.config.ts`. From the repo root:
