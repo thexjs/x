@@ -25,6 +25,7 @@ import {
   featureLabel,
   mergeTree,
   normalizeFeatures,
+  runWithScaffoldRollback,
 } from "./templates.js";
 
 function abort(message: string): never {
@@ -233,28 +234,45 @@ async function main(): Promise<void> {
   const spin = spinner();
   spin.start(`Scaffolding "${slug}"`);
 
+  const targetExistedBefore = existsSync(targetDir);
   try {
     createTargetDir(targetDir);
   } catch (err) {
     spin.stop("Scaffolding failed");
     return abort((err as Error).message);
   }
-  mergeTree(BASE_TEMPLATE, targetDir);
-  finalizeGitignore(targetDir);
-  finalizeAgentConfigs(targetDir);
 
-  for (const feature of features) {
-    copyAddon(feature, targetDir);
+  // From here on the directory is ours: if any step fails, remove what was
+  // written so the pre-flight "not empty" check does not block a retry.
+  try {
+    await runWithScaffoldRollback(targetDir, slug, targetExistedBefore, async (setStep) => {
+      setStep("copy the base template");
+      mergeTree(BASE_TEMPLATE, targetDir);
+      setStep("finalize .gitignore");
+      finalizeGitignore(targetDir);
+      setStep("finalize the agent configs");
+      finalizeAgentConfigs(targetDir);
+
+      for (const feature of features) {
+        setStep(`copy the ${featureLabel(feature)} addon`);
+        copyAddon(feature, targetDir);
+      }
+
+      setStep("resolve the latest @thexjs versions");
+      spin.message("Resolving latest @thexjs versions");
+      const { coreVersion, cliVersion, hooksVersion } = await resolveVersions(features);
+
+      setStep("write package.json and x.config.ts");
+      writeFileSync(
+        join(targetDir, "package.json"),
+        buildPackageJson(slug, features, coreVersion, cliVersion, hooksVersion),
+      );
+      writeFileSync(join(targetDir, "x.config.ts"), buildXConfig(features));
+    });
+  } catch (err) {
+    spin.stop("Scaffolding failed");
+    return abort((err as Error).message);
   }
-
-  spin.message("Resolving latest @thexjs versions");
-  const { coreVersion, cliVersion, hooksVersion } = await resolveVersions(features);
-
-  writeFileSync(
-    join(targetDir, "package.json"),
-    buildPackageJson(slug, features, coreVersion, cliVersion, hooksVersion),
-  );
-  writeFileSync(join(targetDir, "x.config.ts"), buildXConfig(features));
 
   spin.stop(`Created ${slug}/`);
 
